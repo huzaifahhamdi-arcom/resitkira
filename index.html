@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ResitKira: Pencatat Perbelanjaan Resit</title>
+<meta name="description" content="ResitKira membaca resit pasar raya dengan kamera telefon melalui Gemini API, memecahkan setiap item kepada kategori belanja, menyimpan rekod dalam IndexedDB dan menyegerakkannya ke Google Sheets peribadi.">
+<meta name="theme-color" content="#F8FAFC">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%230F172A'/%3E%3Crect%20x='9'%20y='7'%20width='14'%20height='18'%20fill='%23F8FAFC'/%3E%3Crect%20x='11.5'%20y='10.5'%20width='9'%20height='1.6'%20fill='%23047857'/%3E%3Crect%20x='11.5'%20y='14'%20width='9'%20height='1.6'%20fill='%23047857'/%3E%3Crect%20x='11.5'%20y='17.5'%20width='5.5'%20height='1.6'%20fill='%23047857'/%3E%3C/svg%3E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ResitKira">
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#F8FAFC;color:#0F172A;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.5}
+img{max-width:100%;display:block}
+pre{margin:0;overflow-x:auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:12px;font-size:13px;line-height:1.5}
+h2,h3{margin:0}
+.num,.money{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.muted{color:#475569}
+.num{font-variant-numeric:tabular-nums}
+a{color:#1E40AF}
+:focus-visible{outline:2px solid #1E40AF;outline-offset:2px}
+.appbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;padding:10px 12px;background:#F8FAFC;border-bottom:1px solid #E2E8F0}
+.brand{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;letter-spacing:0.2px}
+.brand svg{width:26px;height:26px;flex:0 0 auto}
+.appbar .spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:3px 10px;border:1px solid #E2E8F0;border-radius:999px;background:#FFFFFF;font-size:13px;color:#475569;white-space:nowrap}
+.chip b{color:#0F172A;font-variant-numeric:tabular-nums}
+.chip-warn{border-color:#B91C1C;color:#B91C1C}
+.chip-ok{border-color:#047857;color:#047857}
+.appbar .chip{display:none}
+@media (min-width:768px){.appbar .chip{display:inline-flex}}
+main{max-width:960px;margin:0 auto;padding:14px 14px 108px}
+.screen{display:flex;flex-direction:column;gap:18px}
+.screen-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px}
+.screen-head h2{font-size:20px;line-height:1.25}
+.screen-head p{margin:4px 0 0;font-size:14px;color:#475569;max-width:52ch}
+.section{display:flex;flex-direction:column;gap:10px}
+.section-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px}
+.section-head h3{font-size:16px}
+.section-head .sub{font-size:13px;color:#475569}
+.panel{background:#FFFFFF;border:1px solid #E2E8F0;border-radius:10px;padding:14px}
+.panel-tight{padding:0;overflow:hidden}
+.stat{padding:16px 14px;border-top:1px solid #E2E8F0}
+.stat-value{font-size:30px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.stat-value.save{color:#047857}
+.stat-value.spend{color:#B91C1C}
+.stat-label{font-size:13px;color:#475569;text-transform:uppercase;letter-spacing:0.6px}
+.stat-line{margin-top:6px;font-size:14px;color:#475569;font-variant-numeric:tabular-nums}
+.bars{display:flex;flex-direction:column;gap:12px}
+.bar-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}
+.bar-row .bar-label{font-size:13px;color:#475569}
+.bar-row .bar-value{font-variant-numeric:tabular-nums;font-weight:600;font-size:15px}
+.bar-track{grid-column:1/3;height:10px;border-radius:6px;background:#EEF2F7;overflow:hidden}
+.bar-fill{display:block;height:100%;border-radius:6px;transition:width 240ms ease}
+.rank{display:flex;flex-direction:column}
+.rank-row{display:grid;grid-template-columns:14px 1fr auto;gap:4px 10px;padding:12px 14px;border-top:1px solid #E2E8F0;align-items:baseline}
+.rank-row:first-child{border-top:0}
+.rank-row .swatch{width:12px;height:12px;border-radius:3px;align-self:center}
+.rank-row .rank-name{font-size:15px;font-weight:600}
+.rank-row .rank-amount{font-variant-numeric:tabular-nums;font-weight:600}
+.rank-row .rank-meta{font-size:13px;color:#475569;font-variant-numeric:tabular-nums;grid-column:2/4}
+.rank-row .rank-track{grid-column:2/4;height:8px;border-radius:5px;background:#EEF2F7;overflow:hidden}
+.rank-row .rank-fill{display:block;height:100%;background:#B91C1C;border-radius:5px}
+.list{display:flex;flex-direction:column}
+.rec-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:14px;border-top:1px solid #E2E8F0}
+.rec-row:first-child{border-top:0}
+.rec-title{font-size:15px;font-weight:600}
+.rec-meta{font-size:13px;color:#475569;font-variant-numeric:tabular-nums}
+.rec-amount{font-variant-numeric:tabular-nums;font-weight:600;font-size:16px;text-align:right}
+.rec-actions{grid-column:1/3;display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.empty{padding:20px 14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.empty h3{font-size:16px}
+.empty p{margin:0;font-size:14px;color:#475569;max-width:46ch}
+.error{border:1px solid #B91C1C;border-left-width:4px;border-radius:10px;background:#FFFFFF;padding:14px;display:flex;flex-direction:column;gap:10px}
+.error h3{font-size:15px;color:#B91C1C}
+.error p{margin:0;font-size:14px;color:#475569}
+.error-actions{display:flex;flex-wrap:wrap;gap:8px}
+.notice{border:1px solid #E2E8F0;border-left:4px solid #1E40AF;border-radius:10px;background:#FFFFFF;padding:12px 14px;font-size:14px;color:#475569}
+.btn{min-height:44px;min-width:44px;padding:10px 16px;border:1px solid #E2E8F0;border-radius:10px;background:#FFFFFF;color:#0F172A;font:inherit;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.btn:hover{border-color:#CBD5E1}
+.btn-primary{background:#0F172A;border-color:#0F172A;color:#FFFFFF}
+.btn-primary:hover{background:#1E293B}
+.btn-save{background:#047857;border-color:#047857;color:#FFFFFF}
+.btn-save:hover{background:#036047}
+.btn-quiet{background:#FFFFFF;color:#B91C1C;border-color:#E2E8F0}
+.btn-wide{width:100%}
+.btn[disabled]{opacity:0.55;cursor:not-allowed}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px}
+.btn-stack{display:flex;flex-direction:column;gap:10px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:14px;font-weight:600}
+.field .hint{font-size:13px;color:#475569}
+input[type=text],input[type=password],input[type=url],input[type=number],input[type=date],input[type=month],select{min-height:44px;padding:9px 12px;border:1px solid #CBD5E1;border-radius:10px;background:#FFFFFF;color:#0F172A;font:inherit;width:100%}
+input[type=number],input[type=date],input[type=month]{font-variant-numeric:tabular-nums}
+.grid-2{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:768px){.grid-2{grid-template-columns:1fr 1fr}}
+.grid-3{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:768px){.grid-3{grid-template-columns:repeat(3,1fr)}}
+.month-nav{display:flex;align-items:center;gap:8px}
+.month-nav .icon-btn{width:44px;min-width:44px;padding:0}
+.month-nav input{max-width:190px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.switch .switch-copy{display:flex;flex-direction:column}
+.switch .switch-copy b{font-size:15px}
+.switch .switch-copy span{font-size:13px;color:#475569}
+.track{position:relative;width:56px;height:32px;flex:0 0 auto;border:1px solid #CBD5E1;border-radius:999px;background:#FFFFFF;cursor:pointer;padding:0}
+.knob{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#475569;transition:left 160ms ease,background 160ms ease}
+.track[aria-checked="true"]{background:#047857;border-color:#047857}
+.track[aria-checked="true"] .knob{left:27px;background:#FFFFFF}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:999px;border:1px solid #E2E8F0;background:#FFFFFF;font-size:12px;color:#475569}
+.tag-pending{border-color:#CBD5E1;color:#475569}
+.tag-synced{border-color:#047857;color:#047857}
+.tag-failed{border-color:#B91C1C;color:#B91C1C}
+.skeleton-row{height:16px;border-radius:6px;background:#E2E8F0;animation:pulse 1.4s ease-in-out infinite}
+.skeleton-row.w60{width:60%}
+.skeleton-row.w40{width:40%}
+.skeleton-block{height:74px;border-radius:10px;background:#E2E8F0;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.45}}
+.itemcard{border:1px solid #E2E8F0;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#FFFFFF}
+.itemcard .itemcard-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.itemcard .itemcard-head b{font-size:14px;color:#475569}
+.itemcard .itemcard-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.itemcard .itemcard-foot .total{font-variant-numeric:tabular-nums;font-weight:600}
+.review-summary{display:flex;flex-direction:column;gap:6px}
+.review-summary .big{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.thumb{width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid #E2E8F0;background:#FFFFFF}
+.preview{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.preview .preview-meta{font-size:13px;color:#475569;font-variant-numeric:tabular-nums;max-width:34ch}
+.notebar{position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:40;background:#0F172A;color:#FFFFFF;border-radius:12px;padding:12px 14px;display:none;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.notebar[data-open="true"]{display:flex}
+.notebar .notebar-text{font-size:14px;font-weight:600}
+.notebar .btn{background:transparent;border-color:#FFFFFF;color:#FFFFFF}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#FFFFFF;border-top:1px solid #E2E8F0}
+.tabbar button{min-height:52px;min-width:44px;border:0;background:transparent;border-radius:10px;color:#475569;font:inherit;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.tabbar button svg{width:20px;height:20px}
+.tabbar button[aria-current="page"]{background:#EEF2F7;color:#0F172A}
+.tabbar button[aria-current="page"] svg{color:#047857}
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms !important;animation-iteration-count:1 !important;transition-duration:0.01ms !important}}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <span class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#0F172A"></rect><rect x="9" y="7" width="14" height="18" fill="#F8FAFC"></rect><rect x="11.5" y="10.5" width="9" height="1.6" fill="#047857"></rect><rect x="11.5" y="14" width="9" height="1.6" fill="#047857"></rect><rect x="11.5" y="17.5" width="5.5" height="1.6" fill="#047857"></rect></svg>
+    ResitKira
+  </span>
+  <span class="spacer"></span>
+  <span class="chip" id="yearChip"><span>Pendapatan</span> <b class="num">RM 0.00</b></span>
+  <span class="chip" id="syncChip" hidden><span>Segerak</span> <b class="num" id="syncChipValue">0</b></span>
+</header>
+<main id="main" tabindex="-1"></main>
+<div class="notebar" id="notebar" data-open="false" role="status" aria-live="polite">
+  <span class="notebar-text" id="notebarText">Rekod disimpan</span>
+  <span class="btn-row">
+    <button class="btn" type="button" id="notebarEdit">Sunting</button>
+    <button class="btn" type="button" id="notebarClose">Tutup</button>
+  </span>
+</div>
+<nav class="tabbar" aria-label="Navigasi utama">
+  <button type="button" data-nav="dashboard" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"></path><path d="M10 20V4"></path><path d="M16 20v-7"></path><path d="M22 20H2"></path></svg>
+    Papan
+  </button>
+  <button type="button" data-nav="scan">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2"></path><path d="M16 4h2a2 2 0 0 1 2 2v2"></path><path d="M20 16v2a2 2 0 0 1-2 2h-2"></path><path d="M8 20H6a2 2 0 0 1-2-2v-2"></path><circle cx="12" cy="12" r="3.5"></circle></svg>
+    Imbas
+  </button>
+  <button type="button" data-nav="history">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12"></path><path d="M8 12h12"></path><path d="M8 18h12"></path><path d="M4 6h.01"></path><path d="M4 12h.01"></path><path d="M4 18h.01"></path></svg>
+    Sejarah
+  </button>
+  <button type="button" data-nav="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14"></path><path d="M5 12h14"></path><path d="M5 18h14"></path><circle cx="9" cy="6" r="2"></circle><circle cx="15" cy="12" r="2"></circle><circle cx="10" cy="18" r="2"></circle></svg>
+    Tetapan
+  </button>
+</nav>
+<input type="file" id="cameraInput" accept="image/*" capture="environment" class="visually-hidden">
+<input type="file" id="galleryInput" accept="image/*" class="visually-hidden">
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'resitkira.settings.v1';
+  var DB_NAME = 'resitkira';
+  var DB_VERSION = 1;
+  var GEMINI_MODEL = 'gemini-2.5-flash';
+  var MONTHS = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+  var MONTHS_SHORT = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogos', 'Sep', 'Okt', 'Nov', 'Dis'];
+  var FALLBACK_CATEGORY = 'lain-lain';
+  var DEFAULT_CATEGORIES = [
+    { id: 'makanan', name: 'Makanan & Minuman', colorHex: '#B91C1C', isDefault: true },
+    { id: 'dapur', name: 'Barang Dapur', colorHex: '#047857', isDefault: true },
+    { id: 'kesihatan', name: 'Kesihatan', colorHex: '#1E40AF', isDefault: true },
+    { id: 'pengangkutan', name: 'Pengangkutan', colorHex: '#0F766E', isDefault: true },
+    { id: 'utiliti', name: 'Utiliti', colorHex: '#78350F', isDefault: true },
+    { id: FALLBACK_CATEGORY, name: 'Lain-lain', colorHex: '#475569', isDefault: true }
+  ];
+  var RECEIPT_SCHEMA = {
+    type: 'OBJECT',
+    properties: {
+      merchantName: { type: 'STRING' },
+      receiptDate: { type: 'STRING', description: 'Tarikh resit dalam format YYYY-MM-DD.' },
+      currency: { type: 'STRING', enum: ['MYR'] },
+      items: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            name: { type: 'STRING' },
+            quantity: { type: 'NUMBER' },
+            unitPrice: { type: 'NUMBER' },
+            totalPrice: { type: 'NUMBER' },
+            category: { type: 'STRING', description: 'Mesti salah satu nama kategori dalam senarai yang diberi.' }
+          },
+          required: ['name', 'quantity', 'unitPrice', 'totalPrice', 'category']
+        }
+      },
+      receiptTotal: { type: 'NUMBER' },
+      confidenceNote: { type: 'STRING' }
+    },
+    required: ['merchantName', 'receiptDate', 'items', 'receiptTotal']
+  };
+
+  var state = {
+    view: 'dashboard',
+    month: '',
+    monthData: null,
+    historyMonth: '',
+    settings: null,
+    categories: [],
+    review: null,
+    scan: { image: null, busy: false, error: null, receipts: null },
+    installEvent: null,
+    queue: { pending: 0, failed: 0 },
+    notebarTimer: null
+  };
+
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function uid(prefix) {
+    var rnd = Math.random().toString(36).slice(2, 8);
+    return prefix + '_' + Date.now().toString(36) + rnd;
+  }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function currentMonthKey() { return todayISO().slice(0, 7); }
+  function monthKeyOf(iso) { return typeof iso === 'string' ? iso.slice(0, 7) : ''; }
+  function monthLabel(key) {
+    if (!key || key.length < 7) return 'Bulan tidak diketahui';
+    var y = key.slice(0, 4);
+    var m = parseInt(key.slice(5, 7), 10);
+    if (!(m >= 1 && m <= 12)) return 'Bulan tidak diketahui';
+    return MONTHS[m - 1] + ' ' + y;
+  }
+  function shiftMonth(key, delta) {
+    var y = parseInt(key.slice(0, 4), 10);
+    var m = parseInt(key.slice(5, 7), 10) - 1 + delta;
+    var d = new Date(y, m, 1);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+  }
+  function shortDate(iso) {
+    if (typeof iso !== 'string' || iso.length < 10) return iso || 'Tarikh tidak diketahui';
+    var y = iso.slice(0, 4);
+    var m = parseInt(iso.slice(5, 7), 10);
+    var d = iso.slice(8, 10);
+    return parseInt(d, 10) + ' ' + (MONTHS_SHORT[m - 1] || '') + ' ' + y;
+  }
+  function money(value) {
+    var n = Number(value);
+    if (!isFinite(n)) n = 0;
+    var s = Math.abs(n).toFixed(2);
+    var parts = s.split('.');
+    var whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (n < 0 ? '-RM ' : 'RM ') + whole + '.' + parts[1];
+  }
+  function num(value, digits) {
+    var n = Number(value);
+    if (!isFinite(n)) n = 0;
+    var s = n.toFixed(digits === undefined ? 2 : digits);
+    var parts = s.split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.join('.');
+  }
+  function pct(part, whole) {
+    if (!whole || whole <= 0) return 0;
+    var v = (part / whole) * 100;
+    if (!isFinite(v)) return 0;
+    return Math.max(0, Math.min(100, v));
+  }
+  function plain(value) {
+    var n = Number(value);
+    if (!isFinite(n)) n = 0;
+    return n.toFixed(2);
+  }
+  function parseNum(value) {
+    var n = parseFloat(String(value === null || value === undefined ? '' : value).replace(/[^0-9.\-]/g, ''));
+    return isFinite(n) ? n : 0;
+  }
+  function categoryById(id) {
+    for (var i = 0; i < state.categories.length; i++) {
+      if (state.categories[i].id === id) return state.categories[i];
+    }
+    return null;
+  }
+  function categoryByName(name) {
+    var target = String(name || '').trim().toLowerCase();
+    for (var i = 0; i < state.categories.length; i++) {
+      if (state.categories[i].name.toLowerCase() === target) return state.categories[i];
+    }
+    return null;
+  }
+
+  var dbPromise = null;
+  function openDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('IndexedDB tidak tersedia dalam pelayar ini.')); return; }
+      var req = window.indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains('receipts')) {
+          var receipts = db.createObjectStore('receipts', { keyPath: 'id' });
+          receipts.createIndex('monthKey', 'monthKey');
+          receipts.createIndex('receiptDate', 'receiptDate');
+          receipts.createIndex('monthDate', ['monthKey', 'receiptDate']);
+          receipts.createIndex('syncStatus', 'syncStatus');
+        }
+        if (!db.objectStoreNames.contains('items')) {
+          var items = db.createObjectStore('items', { keyPath: 'id' });
+          items.createIndex('receiptId', 'receiptId');
+          items.createIndex('monthKey', 'monthKey');
+          items.createIndex('monthCategory', ['monthKey', 'categoryId']);
+          items.createIndex('entryType', 'entryType');
+        }
+        if (!db.objectStoreNames.contains('budgets')) {
+          db.createObjectStore('budgets', { keyPath: 'monthKey' });
+        }
+        if (!db.objectStoreNames.contains('categories')) {
+          var cats = db.createObjectStore('categories', { keyPath: 'id' });
+          cats.createIndex('name', 'name', { unique: true });
+        }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('Pangkalan data tempatan gagal dibuka.')); };
+    });
+    return dbPromise;
+  }
+  function withStore(storeName, mode, work) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(storeName, mode);
+        var store = tx.objectStore(storeName);
+        var result;
+        try { result = work(store); } catch (err) { reject(err); return; }
+        tx.oncomplete = function () { resolve(result && result.__request ? undefined : result); };
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error || new Error('Transaksi tempatan dibatalkan.')); };
+      });
+    });
+  }
+  function getAll(storeName, indexName, query) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(storeName, 'readonly');
+        var store = tx.objectStore(storeName);
+        var source = indexName ? store.index(indexName) : store;
+        var req = query === undefined || query === null ? source.getAll() : source.getAll(query);
+        req.onsuccess = function () { resolve(req.result || []); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+  function getOne(storeName, key) {
+    return openDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(storeName, 'readonly');
+        var req = tx.objectStore(storeName).get(key);
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+  function putAll(storeName, values) {
+    return withStore(storeName, 'readwrite', function (store) {
+      for (var i = 0; i < values.length; i++) store.put(values[i]);
+      return true;
+    });
+  }
+  function putOne(storeName, value) {
+    return withStore(storeName, 'readwrite', function (store) { store.put(value); return true; });
+  }
+  function removeOne(storeName, key) {
+    return withStore(storeName, 'readwrite', function (store) { store.delete(key); return true; });
+  }
+
+  function loadSettings() {
+    var raw = null;
+    try { raw = window.localStorage.getItem(STORAGE_KEY); } catch (err) { raw = null; }
+    var parsed = {};
+    if (raw) { try { parsed = JSON.parse(raw) || {}; } catch (err) { parsed = {}; } }
+    return {
+      geminiApiKey: typeof parsed.geminiApiKey === 'string' ? parsed.geminiApiKey : '',
+      appsScriptUrl: typeof parsed.appsScriptUrl === 'string' ? parsed.appsScriptUrl : '',
+      autoSaveEnabled: parsed.autoSaveEnabled === true,
+      storeReceiptThumbnail: parsed.storeReceiptThumbnail === false ? false : true
+    };
+  }
+  function saveSettings(next) {
+    state.settings = next;
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch (err) { return false; }
+    return true;
+  }
+
+  function loadMonthData(monthKey) {
+    var range = window.IDBKeyRange ? window.IDBKeyRange.only(monthKey) : null;
+    return Promise.all([
+      getOne('budgets', monthKey),
+      getAll('receipts', 'monthKey', range),
+      getAll('items', 'monthKey', range)
+    ]).then(function (res) {
+      var budget = res[0] || null;
+      var receipts = res[1].slice().sort(function (a, b) {
+        if (a.receiptDate === b.receiptDate) return String(b.createdAt).localeCompare(String(a.createdAt));
+        return String(b.receiptDate).localeCompare(String(a.receiptDate));
+      });
+      var items = res[2];
+      var expense = 0;
+      var incomeItems = 0;
+      var byCategory = {};
+      var i;
+      for (i = 0; i < items.length; i++) {
+        var it = items[i];
+        var amount = Number(it.amount) || 0;
+        if (it.entryType === 'income') { incomeItems += amount; continue; }
+        expense += amount;
+        var cid = it.categoryId || FALLBACK_CATEGORY;
+        byCategory[cid] = (byCategory[cid] || 0) + amount;
+      }
+      var baseIncome = budget ? Number(budget.monthlyIncome) || 0 : 0;
+      var extraIncome = budget ? Number(budget.extraIncome) || 0 : 0;
+      var income = baseIncome + extraIncome + incomeItems;
+      var rows = Object.keys(byCategory).map(function (cid) {
+        var cat = categoryById(cid);
+        return {
+          id: cid,
+          name: cat ? cat.name : 'Kategori dipadam',
+          colorHex: cat ? cat.colorHex : '#475569',
+          amount: byCategory[cid],
+          share: pct(byCategory[cid], expense)
+        };
+      }).sort(function (a, b) { return b.amount - a.amount; });
+      return {
+        monthKey: monthKey,
+        budget: budget,
+        baseIncome: baseIncome,
+        extraIncome: extraIncome,
+        incomeItems: incomeItems,
+        income: income,
+        expense: expense,
+        saving: income - expense,
+        hasBudget: !!budget,
+        categories: rows,
+        receipts: receipts,
+        itemCount: items.filter(function (x) { return x.entryType !== 'income'; }).length
+      };
+    }).catch(function (err) {
+      return { error: err && err.message ? err.message : 'Data bulan gagal dibaca.' };
+    });
+  }
+
+  function receiptStatusTag(receipt) {
+    var status = receipt.syncStatus;
+    if (status === 'synced') return '<span class="tag tag-synced">Sudah disegerak</span>';
+    if (status === 'failed') return '<span class="tag tag-failed">Segerak gagal</span>';
+    return '<span class="tag tag-pending">Menunggu segerak</span>';
+  }
+  function receiptRowHtml(receipt) {
+    var count = Number(receipt.itemCount) || 0;
+    return '' +
+      '<div class="rec-row">' +
+        '<div>' +
+          '<div class="rec-title">' + esc(receipt.merchantName || 'Peniaga tidak dinamakan') + '</div>' +
+          '<div class="rec-meta">' + esc(shortDate(receipt.receiptDate)) + ' &middot; ' + count + ' item</div>' +
+        '</div>' +
+        '<div class="rec-amount num">' + money(receipt.totalAmount) + '</div>' +
+        '<div class="rec-actions">' + receiptStatusTag(receipt) + '</div>' +
+      '</div>';
+  }
+  function emptyStateHtml(title, body, actionLabel, actionName) {
+    return '<div class="empty"><h3>' + esc(title) + '</h3><p>' + esc(body) + '</p>' +
+      (actionLabel ? '<button class="btn btn-primary" type="button" data-act="' + esc(actionName) + '">' + esc(actionLabel) + '</button>' : '') +
+      '</div>';
+  }
+  function errorStateHtml(title, body, retryLabel, retryName, secondaryLabel, secondaryName) {
+    return '<div class="error"><h3>' + esc(title) + '</h3><p>' + esc(body) + '</p><div class="error-actions">' +
+      (retryLabel ? '<button class="btn btn-primary" type="button" data-act="' + esc(retryName) + '">' + esc(retryLabel) + '</button>' : '') +
+      (secondaryLabel ? '<button class="btn" type="button" data-act="' + esc(secondaryName) + '">' + esc(secondaryLabel) + '</button>' : '') +
+      '</div></div>';
+  }
+  function skeletonHtml() {
+    return '<div class="screen"><div class="section"><div class="skeleton-row w40"></div><div class="skeleton-block"></div></div>' +
+      '<div class="section"><div class="skeleton-row w60"></div><div class="skeleton-block"></div><div class="skeleton-block"></div></div></div>';
+  }
+  function monthNavHtml(activeMonth, inputId) {
+    return '<div class="month-nav">' +
+      '<button class="btn icon-btn" type="button" data-act="prev-month" aria-label="Bulan sebelumnya">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg>' +
+      '</button>' +
+      '<input type="month" id="' + inputId + '" value="' + esc(activeMonth) + '" aria-label="Pilih bulan">' +
+      '<button class="btn icon-btn" type="button" data-act="next-month" aria-label="Bulan berikutnya">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg>' +
+      '</button>' +
+    '</div>';
+  }
+  function barRowHtml(label, value, fillPct, color) {
+    return '<div class="bar-row">' +
+      '<span class="bar-label">' + esc(label) + '</span>' +
+      '<span class="bar-value num">' + money(value) + '</span>' +
+      '<span class="bar-track"><span class="bar-fill" style="width:' + num(fillPct, 1) + '%;background:' + esc(color) + '"></span></span>' +
+    '</div>';
+  }
+  function dashHtml(data) {
+    if (data.error) {
+      return '<div class="screen">' + errorStateHtml('Data bulan tidak dapat dibaca', data.error, 'Cuba Semula', 'reload-month') + '</div>';
+    }
+    var out = '';
+    out += '<div class="screen">';
+    out += '<div class="screen-head"><div><h2>Ringkasan ' + esc(monthLabel(data.monthKey)) + '</h2>' +
+      '<p>Setiap resit dipecahkan kepada item dan kategori, jadi carta di bawah menunjukkan ke mana wang bulan ini pergi.</p></div>' +
+      monthNavHtml(data.monthKey, 'monthInput') + '</div>';
+
+    if (!data.hasBudget) {
+      out += '<div class="panel">' + emptyStateHtml('Pendapatan bulan belum ditetapkan',
+        'Tetapkan pendapatan bulanan supaya aplikasi boleh mengira baki simpanan (pendapatan tolak jumlah belanja).',
+        'Tetapkan Pendapatan Bulan', 'open-income-form') + '</div>';
+    } else {
+      var savingClass = data.saving >= 0 ? 'save' : 'spend';
+      out += '<div class="panel panel-tight">';
+      out += '<div class="stat"><div class="stat-label">Baki simpanan</div>' +
+        '<div class="stat-value ' + savingClass + '">' + money(data.saving) + '</div>' +
+        '<div class="stat-line">Pendapatan ' + money(data.income) + ' tolak belanja ' + money(data.expense) + '</div>' +
+        (data.extraIncome || data.incomeItems ? '<div class="stat-line">Termasuk ' + money(data.extraIncome + data.incomeItems) + ' pendapatan tambahan</div>' : '') +
+        '</div>';
+      var denom = data.income > 0 ? data.income : (data.expense > 0 ? data.expense : 1);
+      out += '<div class="stat"><div class="bars">' +
+        barRowHtml('Pendapatan', data.income, data.income > 0 ? 100 : 0, '#047857') +
+        barRowHtml('Belanja', data.expense, pct(data.expense, denom), '#B91C1C') +
+        barRowHtml('Simpanan', data.saving, pct(Math.max(data.saving, 0), denom), '#047857') +
+        '</div>';
+      if (data.saving < 0) {
+        out += '<div class="notice" style="margin-top:12px">Belanja melebihi pendapatan bulan ini sebanyak ' + money(Math.abs(data.saving)) + '. Semak kategori teratas di bawah.</div>';
+      }
+      out += '</div>';
+      out += '<div class="stat"><button class="btn" type="button" data-act="open-income-form">Kemas Kini Pendapatan Bulan</button></div>';
+      out += '</div>';
+    }
+
+    out += '<div class="section"><div class="section-head"><h3>Kategori belanja tertinggi</h3>' +
+      '<span class="sub num">' + data.itemCount + ' item direkod</span></div>';
+    if (!data.categories.length) {
+      out += '<div class="panel">' + emptyStateHtml('Tiada perbelanjaan bulan ini',
+        'Imbas resit pertama anda dan kategori akan muncul di sini dengan jumlah setiap satu.',
+        'Tangkap Resit', 'go-scan') + '</div>';
+    } else {
+      out += '<div class="panel panel-tight"><div class="rank">';
+      for (var i = 0; i < data.categories.length; i++) {
+        var row = data.categories[i];
+        out += '<div class="rank-row">' +
+          '<span class="swatch" style="background:' + esc(row.colorHex) + '"></span>' +
+          '<span class="rank-name">' + esc(row.name) + '</span>' +
+          '<span class="rank-amount num">' + money(row.amount) + '</span>' +
+          '<span class="rank-meta">' + num(row.share, 1) + '% daripada belanja bulan ini</span>' +
+          '<span class="rank-track"><span class="rank-fill" style="width:' + num(row.share, 1) + '%"></span></span>' +
+        '</div>';
+      }
+      out += '</div></div>';
+    }
+    out += '</div>';
+
+    out += '<div class="section"><div class="section-head"><h3>Resit terkini</h3>' +
+      '<span class="sub">' + data.receipts.length + ' resit pada ' + esc(monthLabel(data.monthKey)) + '</span></div>';
+    if (!data.receipts.length) {
+      out += '<div class="panel">' + emptyStateHtml('Belum ada resit untuk bulan ini',
+        'Resit yang diimbas akan disimpan dalam peranti ini dahulu, kemudian dihantar ke Google Sheets.',
+        'Pilih Imej Resit', 'go-scan') + '</div>';
+    } else {
+      out += '<div class="panel panel-tight"><div class="list">';
+      var shown = data.receipts.slice(0, 5);
+      for (var j = 0; j < shown.length; j++) out += receiptRowHtml(shown[j]);
+      out += '</div></div>';
+      out += '<div class="btn-row"><button class="btn" type="button" data-act="go-history">Lihat Semua Transaksi</button></div>';
+    }
+    out += '</div>';
+
+    if (state.queue.pending > 0 || state.queue.failed > 0) {
+      out += '<div class="section"><div class="notice">' + state.queue.pending + ' rekod menunggu segerak, ' + state.queue.failed +
+        ' gagal. Data sudah selamat dalam peranti ini.</div>' +
+        '<div class="btn-row"><button class="btn btn-primary" type="button" data-act="sync-now">Segerak ke Sheet</button></div></div>';
+    }
+    out += '</div>';
+    return out;
+  }
+
+  function switchHtml(id, label, desc, checked, actName) {
+    return '<div class="switch">' +
+      '<span class="switch-copy"><b>' + esc(label) + '</b><span>' + esc(desc) + '</span></span>' +
+      '<button class="track" type="button" role="switch" id="' + id + '" aria-checked="' + (checked ? 'true' : 'false') +
+      '" aria-label="' + esc(label) + '" data-act="' + esc(actName) + '"><span class="knob"></span></button>' +
+    '</div>';
+  }
+  function scanHtml() {
+    var s = state.scan;
+    var out = '<div class="screen">';
+    out += '<div class="screen-head"><div><h2>Imbas Resit</h2>' +
+      '<p>Imej dimampatkan dalam telefon (lebar maksimum 1280 piksel, kualiti JPEG 0.8) sebelum dihantar terus ke Gemini API dengan kunci anda sendiri.</p></div></div>';
+    if (!state.settings.geminiApiKey) {
+      out += errorStateHtml('Kunci API Gemini belum ditetapkan',
+        'Baca resit memerlukan kunci API percuma daripada Google AI Studio. Masukkan kunci di skrin Tetapan, atau catat belanja secara manual.',
+        'Buka Tetapan', 'go-settings', 'Masuk Secara Manual', 'manual-entry');
+    }
+    out += '<div class="panel panel-tight"><div class="stat"><div class="btn-stack">' +
+      '<button class="btn btn-primary btn-wide" type="button" data-act="pick-camera">Tangkap Resit</button>' +
+      '<button class="btn btn-wide" type="button" data-act="pick-gallery">Pilih Imej dari Galeri</button>' +
+      '<button class="btn btn-wide" type="button" data-act="manual-entry">Masuk Secara Manual</button>' +
+      '</div></div>';
+    out += '<div class="stat">' + switchHtml('autoSaveSwitch', 'Simpan automatik',
+      s.autoSaveEnabledLabel || 'Simpan serta-merta selepas bacaan, tanpa skrin semakan.', state.settings.autoSaveEnabled, 'toggle-autosave') + '</div>';
+    out += '</div>';
+
+    if (s.image) {
+      out += '<div class="section"><h3>Imej dipilih</h3><div class="panel preview">' +
+        '<img class="thumb" src="' + esc(s.image.dataUrl) + '" alt="Pratonton imej resit yang dipilih">' +
+        '<div class="preview-meta">' + s.image.width + ' x ' + s.image.height + ' piksel &middot; ' + num(s.image.bytes / 1024, 0) + ' KB selepas mampatan</div>' +
+        '</div>' +
+        '<div class="btn-row"><button class="btn btn-save" type="button" data-act="read-receipt"' + (s.busy ? ' disabled' : '') + '>Baca Resit</button>' +
+        '<button class="btn" type="button" data-act="clear-image">Buang Imej</button></div></div>';
+    }
+
+    if (s.busy) {
+      out += '<div class="section" aria-busy="true"><h3>Sedang membaca resit</h3><div class="panel">' +
+        '<div class="bars"><div class="skeleton-row w60"></div><div class="skeleton-row"></div><div class="skeleton-row w40"></div></div>' +
+        '<p class="muted" style="margin:12px 0 0;font-size:14px">Menunggu respons Gemini. Biasanya 3 hingga 8 saat.</p></div></div>';
+    }
+    if (s.error) {
+      out += errorStateHtml(s.error.title, s.error.body, 'Cuba Semula Bacaan', 'read-receipt', 'Masuk Secara Manual', 'manual-entry');
+      if (s.error.hint) out += '<div class="notice">' + esc(s.error.hint) + '</div>';
+    }
+    if (s.savedNote) {
+      out += '<div class="notice">' + esc(s.savedNote) + '</div>';
+      if (s.savedReceiptId) {
+        out += '<div class="btn-row"><button class="btn" type="button" data-act="edit-last">Sunting Rekod Terakhir</button>' +
+          '<button class="btn" type="button" data-act="go-history">Lihat Semua Transaksi</button></div>';
+      }
+    }
+    out += '</div>';
+    return out;
+  }
+
+  function itemCardHtml(item, index) {
+    var options = state.categories.map(function (c) {
+      return '<option value="' + esc(c.id) + '"' + (c.id === item.categoryId ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    }).join('');
+    var total = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+    return '<div class="itemcard" data-item="' + esc(item.id) + '">' +
+      '<div class="itemcard-head"><b>Item ' + (index + 1) + '</b>' +
+      '<button class="btn btn-quiet" type="button" data-act="remove-item" data-id="' + esc(item.id) + '" aria-label="Buang item ' + (index + 1) + '">Buang</button></div>' +
+      '<div class="field"><label for="name_' + esc(item.id) + '">Nama item</label>' +
+      '<input type="text" id="name_' + esc(item.id) + '" data-field="name" data-id="' + esc(item.id) + '" value="' + esc(item.name) + '" autocomplete="off"></div>' +
+      '<div class="grid-3">' +
+      '<div class="field"><label for="qty_' + esc(item.id) + '">Kuantiti</label>' +
+      '<input type="number" id="qty_' + esc(item.id) + '" data-field="quantity" data-id="' + esc(item.id) + '" value="' + esc(item.quantity) + '" min="0" step="0.01" inputmode="decimal"></div>' +
+      '<div class="field"><label for="unit_' + esc(item.id) + '">Harga seunit (RM)</label>' +
+      '<input type="number" id="unit_' + esc(item.id) + '" data-field="unitPrice" data-id="' + esc(item.id) + '" value="' + esc(item.unitPrice) + '" min="0" step="0.01" inputmode="decimal"></div>' +
+      '<div class="field"><label for="total_' + esc(item.id) + '">Jumlah (RM)</label>' +
+      '<input type="number" id="total_' + esc(item.id) + '" data-field="totalPrice" data-id="' + esc(item.id) + '" value="' + esc(item.totalPrice) + '" min="0" step="0.01" inputmode="decimal"></div>' +
+      '</div>' +
+      '<div class="field"><label for="cat_' + esc(item.id) + '">Kategori</label>' +
+      '<select id="cat_' + esc(item.id) + '" data-field="categoryId" data-id="' + esc(item.id) + '">' + options + '</select></div>' +
+      '<div class="itemcard-foot"><span class="muted" style="font-size:13px">Kuantiti x harga seunit</span>' +
+      '<span class="total num" data-role="line-total">' + money(total) + '</span></div>' +
+    '</div>';
+  }
+  function reviewHtml() {
+    var r = state.review;
+    if (!r) return '<div class="screen">' + errorStateHtml('Tiada resit untuk disemak', 'Pilih imej resit dahulu atau catat belanja secara manual.', 'Buka Pengimbas', 'go-scan') + '</div>';
+    var itemsSum = 0;
+    for (var i = 0; i < r.items.length; i++) {
+      var it = r.items[i];
+      var lineTotal = Number(it.totalPrice);
+      if (!isFinite(lineTotal) || lineTotal === 0) lineTotal = (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0);
+      itemsSum += lineTotal;
+    }
+    var out = '<div class="screen">';
+    out += '<div class="screen-head"><div><h2>Semakan Pantas</h2>' +
+      '<p>Sahkan peniaga, tarikh, jumlah dan kategori setiap item. Betulkan bacaan yang salah sebelum menyimpan ke rekod.</p></div></div>';
+    out += '<div class="panel review-summary">' +
+      '<div class="field"><label for="reviewMerchant">Nama peniaga</label>' +
+      '<input type="text" id="reviewMerchant" value="' + esc(r.merchantName) + '" autocomplete="off" data-review="merchantName"></div>' +
+      '<div class="grid-2">' +
+      '<div class="field"><label for="reviewDate">Tarikh resit</label>' +
+      '<input type="date" id="reviewDate" value="' + esc(r.receiptDate) + '" data-review="receiptDate"></div>' +
+      '<div class="field"><label for="reviewTotal">Jumlah resit (RM)</label>' +
+      '<input type="number" id="reviewTotal" value="' + esc(plain(r.receiptTotal)) + '" min="0" step="0.01" inputmode="decimal" data-review="receiptTotal"></div>' +
+      '</div>';
+    if (r.thumbnail) {
+      out += '<div class="preview"><img class="thumb" src="' + esc(r.thumbnail) + '" alt="Imej resit yang dibaca">' +
+        '<div class="preview-meta">Jumlah item dikira: <span class="num" id="itemsSumValue">' + money(itemsSum) + '</span></div></div>';
+    }
+    out += '</div>';
+    if (r.confidenceNote) out += '<div class="notice">Nota daripada bacaan: ' + esc(r.confidenceNote) + '</div>';
+    out += '<div class="section"><div class="section-head"><h3>Item resit</h3>' +
+      '<span class="sub num" id="itemCountLabel">' + r.items.length + ' item</span></div>' +
+      '<div class="btn-stack" id="reviewItems">';
+    for (var j = 0; j < r.items.length; j++) out += itemCardHtml(r.items[j], j);
+    out += '</div>';
+    out += '<div class="btn-row"><button class="btn" type="button" data-act="add-item">Tambah Item</button></div></div>';
+    out += '<div class="notice"><span id="sumNoticeValue">Jumlah resit ' + money(r.receiptTotal) + ' berbanding jumlah item ' + money(itemsSum) + '.</span> Perbezaan boleh berlaku pada resit yang mempunyai diskaun, caj atau baris yang tidak terbaca.</div>';
+    out += '<div class="btn-stack">' +
+      '<button class="btn btn-save btn-wide" type="button" data-act="save-review">Simpan ke Rekod</button>' +
+      '<button class="btn btn-quiet btn-wide" type="button" data-act="discard-review">Buang Resit Ini</button>' +
+      '</div>';
+    out += '</div>';
+    return out;
+  }
+
+  function groupItemsByReceipt(items) {
+    var map = {};
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!map[it.receiptId]) map[it.receiptId] = [];
+      map[it.receiptId].push(it);
+    }
+    return map;
+  }
+  function historyHtml(data, itemsByReceipt) {
+    if (data.error) {
+      return '<div class="screen">' + errorStateHtml('Transaksi tidak dapat dibaca', data.error, 'Cuba Semula', 'reload-history') + '</div>';
+    }
+    var out = '<div class="screen">';
+    out += '<div class="screen-head"><div><h2>Sejarah Transaksi</h2>' +
+      '<p>Senarai resit bagi bulan yang dipilih, bersama status segerak ke Google Sheets.</p></div>' +
+      monthNavHtml(data.monthKey, 'historyMonth') + '</div>';
+    if (!data.receipts.length) {
+      out += '<div class="panel">' + emptyStateHtml('Tiada resit pada ' + monthLabel(data.monthKey),
+        'Rekod muncul di sini selepas resit disimpan. Anda juga boleh menukar bulan untuk melihat rekod lama.',
+        'Tangkap Resit', 'go-scan') + '</div>';
+    } else {
+      out += '<div class="section"><div class="section-head"><h3>' + data.receipts.length + ' resit</h3>' +
+        '<span class="sub num">Jumlah belanja ' + money(data.expense) + '</span></div>';
+      out += '<div class="panel panel-tight"><div class="list">';
+      for (var i = 0; i < data.receipts.length; i++) {
+        var rec = data.receipts[i];
+        var items = itemsByReceipt[rec.id] || [];
+        out += '<div class="rec-row">' +
+          '<div><div class="rec-title">' + esc(rec.merchantName || 'Peniaga tidak dinamakan') + '</div>' +
+          '<div class="rec-meta">' + esc(shortDate(rec.receiptDate)) + ' &middot; ' + items.length + ' item</div></div>' +
+          '<div class="rec-amount num">' + money(rec.totalAmount) + '</div>' +
+          '<div class="rec-actions">' + receiptStatusTag(rec);
+        if (items.length) {
+          var detail = '<ul style="margin:8px 0 0;padding-left:18px;font-size:14px">';
+          for (var k = 0; k < items.length; k++) {
+            var cat = categoryById(items[k].categoryId);
+            detail += '<li>' + esc(items[k].itemName) + ' &middot; ' + esc(cat ? cat.name : 'Kategori dipadam') +
+              ' &middot; <span class="num">' + money(items[k].amount) + '</span></li>';
+          }
+          detail += '</ul>';
+          out += '<details style="flex-basis:100%"><summary style="min-height:44px;display:flex;align-items:center;cursor:pointer">Butiran item</summary>' + detail + '</details>';
+        }
+        if (state.pendingDelete === rec.id) {
+          out += '<span style="flex-basis:100%;font-size:14px;color:#475569">Padam resit ini bersama ' + items.length + ' item di dalamnya?</span>';
+          out += '<button class="btn btn-quiet" type="button" data-act="confirm-delete" data-id="' + esc(rec.id) + '">Padam Resit</button>';
+          out += '<button class="btn" type="button" data-act="cancel-delete">Batal</button>';
+        } else {
+          out += '<button class="btn btn-quiet" type="button" data-act="ask-delete" data-id="' + esc(rec.id) + '">Padam Resit</button>';
+          out += '<button class="btn" type="button" data-act="retry-receipt" data-id="' + esc(rec.id) + '">Segerak Resit Ini</button>';
+        }
+        out += '</div></div>';
+      }
+      out += '</div></div></div>';
+    }
+    if (state.queue.pending > 0 || state.queue.failed > 0) {
+      out += '<div class="section"><div class="notice">' + state.queue.pending + ' rekod menunggu segerak, ' + state.queue.failed + ' gagal.</div>' +
+        '<div class="btn-row"><button class="btn btn-primary" type="button" data-act="sync-now">Segerak ke Sheet</button></div></div>';
+    }
+    out += '</div>';
+    return out;
+  }
+
+  function confirmStripHtml(message, confirmLabel, confirmAct, cancelAct, id, danger) {
+    return '<div class="panel" style="border-color:' + (danger ? '#B91C1C' : '#E2E8F0') + '">' +
+      '<p style="margin:0 0 12px;font-size:14px;color:#475569">' + esc(message) + '</p>' +
+      '<div class="btn-row">' +
+      '<button class="btn ' + (danger ? 'btn-quiet' : 'btn-primary') + '" type="button" data-act="' + esc(confirmAct) + '" data-id="' + esc(id || '') + '">' + esc(confirmLabel) + '</button>' +
+      '<button class="btn" type="button" data-act="' + esc(cancelAct) + '">Batal</button>' +
+      '</div></div>';
+  }
+  function categoryRowsHtml() {
+    var out = '';
+    for (var i = 0; i < state.categories.length; i++) {
+      var c = state.categories[i];
+      out += '<div class="rank-row" style="grid-template-columns:14px 1fr auto">' +
+        '<span class="swatch" style="background:' + esc(c.colorHex) + '"></span>' +
+        '<span class="rank-name">' + esc(c.name) + (c.isDefault ? ' <span class="tag">Asal</span>' : '') + '</span>' +
+        (c.isDefault ? '<span class="rank-meta" style="grid-column:3/4">Kategori asal</span>'
+          : '<button class="btn btn-quiet" type="button" data-act="ask-delete-category" data-id="' + esc(c.id) + '" aria-label="Padam kategori ' + esc(c.name) + '">Padam</button>') +
+      '</div>';
+    }
+    return out;
+  }
+  function settingsHtml() {
+    var s = state.settings;
+    var out = '<div class="screen">';
+    out += '<div class="screen-head"><div><h2>Tetapan</h2>' +
+      '<p>Kunci API dan pautan skrip disimpan dalam storan tempatan peranti ini sahaja. Ia tidak pernah ditulis ke konsol atau dihantar ke mana-mana pelayan selain Google.</p></div></div>';
+
+    out += '<div class="section"><h3>Kunci API dan pautan Sheet</h3><div class="panel"><div class="btn-stack">' +
+      '<div class="field"><label for="apiKeyInput">Kunci API Google AI Studio</label>' +
+      '<input type="password" id="apiKeyInput" value="' + esc(s.geminiApiKey) + '" autocomplete="off" spellcheck="false">' +
+      '<span class="hint">Dapatkan kunci percuma di aistudio.google.com, kemudian tampal di sini.</span></div>' +
+      '<div class="field"><label for="scriptUrlInput">URL Aplikasi Web Google Apps Script</label>' +
+      '<input type="url" id="scriptUrlInput" value="' + esc(s.appsScriptUrl) + '" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/.../exec">' +
+      '<span class="hint">Pautan /exec selepas anda menempatkan templat di bawah pada Google Sheet anda.</span></div>' +
+      '<div class="btn-row"><button class="btn btn-primary" type="button" data-act="save-credentials">Simpan Kredensial</button>' +
+      '<button class="btn" type="button" data-act="sync-now">Segerak ke Sheet</button></div>' +
+      '</div></div></div>';
+
+    out += '<div class="section"><h3>Pendapatan bulanan</h3><div class="panel"><div class="btn-stack">' +
+      '<div class="field"><label for="budgetMonthInput">Bulan</label>' +
+      '<input type="month" id="budgetMonthInput" value="' + esc(state.month) + '" data-budget="monthKey"></div>' +
+      '<div class="grid-2">' +
+      '<div class="field"><label for="incomeInput">Pendapatan bulanan (RM)</label>' +
+      '<input type="number" id="incomeInput" min="0" step="0.01" inputmode="decimal" value="' + esc(plain(currentBudgetValue('monthlyIncome'))) + '" data-budget="monthlyIncome"></div>' +
+      '<div class="field"><label for="extraIncomeInput">Pendapatan tambahan (RM)</label>' +
+      '<input type="number" id="extraIncomeInput" min="0" step="0.01" inputmode="decimal" value="' + esc(plain(currentBudgetValue('extraIncome'))) + '" data-budget="extraIncome"></div>' +
+      '</div>' +
+      '<div class="btn-row"><button class="btn btn-save" type="button" data-act="save-budget">Simpan Pendapatan Bulan</button></div>' +
+      '</div></div></div>';
+
+    out += '<div class="section"><h3>Simpan automatik</h3><div class="panel panel-tight">' +
+      '<div class="stat">' + switchHtml('autoSaveSwitchSettings', 'Simpan automatik',
+        'Simpan terus selepas bacaan resit, dengan bar notifikasi 5 saat dan butang Sunting.', s.autoSaveEnabled, 'toggle-autosave') + '</div>' +
+      '<div class="stat">' + switchHtml('thumbSwitch', 'Simpan imej kecil resit',
+        'Simpan thumbnail dalam pangkalan data tempatan. Imej penuh tidak pernah disimpan.', s.storeReceiptThumbnail, 'toggle-thumbnail') + '</div>' +
+      '</div></div>';
+
+    out += '<div class="section"><h3>Kategori belanja</h3><div class="panel panel-tight"><div class="rank">' + categoryRowsHtml() + '</div></div>' +
+      '<div class="panel"><div class="btn-stack">' +
+      '<div class="grid-2">' +
+      '<div class="field"><label for="newCategoryName">Nama kategori baharu</label>' +
+      '<input type="text" id="newCategoryName" autocomplete="off"></div>' +
+      '<div class="field"><label for="newCategoryColor">Warna kategori</label>' +
+      '<input type="color" id="newCategoryColor" value="#1E40AF" style="min-height:44px;width:100%;padding:4px"></div>' +
+      '</div>' +
+      '<div class="btn-row"><button class="btn" type="button" data-act="add-category">Tambah Kategori</button></div>' +
+      '<span class="hint">Memadam kategori tersuai memindahkan item yang ada ke kategori Lain-lain, tiada rekod hilang.</span>' +
+      '</div></div></div>';
+
+    out += '<div class="section"><h3>Pemasangan dan templat Sheet</h3><div class="panel"><div class="btn-stack">' +
+      '<div id="installSlot">' + (state.installEvent
+        ? '<button class="btn btn-primary btn-wide" type="button" data-act="install-app">Pasang Aplikasi</button>'
+        : '<p class="hint" style="margin:0">Jika butang pemasangan tidak muncul, buka menu pelayar dan pilih Tambah ke skrin utama. Pemasangan PWA memerlukan pautan HTTPS atau localhost.</p>') +
+      '</div>' +
+      '<pre id="scriptTemplate" tabindex="0">' + esc(appsScriptTemplate()) + '</pre>' +
+      '<div class="btn-row"><button class="btn" type="button" data-act="copy-template">Salin Templat</button></div>' +
+      '<span class="hint">Tampal templat ini dalam Apps Script pada Google Sheet anda, kemudian Deploy sebagai Web App dengan akses kepada sesiapa yang mempunyai pautan. Struktur lajur tidak diubah secara automatik oleh aplikasi ini.</span>' +
+      '</div></div></div>';
+    out += '</div>';
+    return out;
+  }
+  function currentBudgetValue(field) {
+    if (state.monthData && state.monthData.monthKey === state.month && state.monthData.budget) {
+      return Number(state.monthData.budget[field]) || 0;
+    }
+    return 0;
+  }
+  function appsScriptTemplate() {
+    return [
+      'function doPost(e) {',
+      '  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Transaksi") || SpreadsheetApp.getActiveSpreadsheet().insertSheet("Transaksi");',
+      '  var body = JSON.parse(e.postData.contents);',
+      '  if (body.action !== "appendItems" || !body.items) {',
+      '    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "action tidak dikenali" })).setMimeType(ContentService.MimeType.JSON);',
+      '  }',
+      '  var header = ["Tarikh", "Bulan", "Peniaga", "Nama Item", "Kuantiti", "Harga Seunit", "Jumlah", "Kategori", "Jenis", "ItemID", "ResitID"];',
+      '  if (sheet.getLastRow() === 0) {',
+      '    sheet.appendRow(header);',
+      '  }',
+      '  var seen = {};',
+      '  if (sheet.getLastRow() > 1) {',
+      '    var ids = sheet.getRange(2, 10, sheet.getLastRow() - 1, 1).getValues();',
+      '    for (var i = 0; i < ids.length; i++) {',
+      '      seen[String(ids[i][0])] = true;',
+      '    }',
+      '  }',
+      '  for (var j = 0; j < body.items.length; j++) {',
+      '    var it = body.items[j];',
+      '    if (seen[String(it.itemId)]) { continue; }',
+      '    sheet.appendRow([body.date, body.monthKey, body.merchant, it.name, it.quantity, it.unitPrice, it.totalPrice, it.category, it.entryType, it.itemId, body.receiptId]);',
+      '  }',
+      '  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);',
+      '}'
+    ].join('\n');
+  }
+
+  function compressImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type || '')) {
+        reject(new Error('Fail yang dipilih bukan imej. Pilih gambar resit berformat JPEG atau PNG.'));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var maxWidth = 1280;
+          var scale = Math.min(1, maxWidth / img.width);
+          var width = Math.max(1, Math.round(img.width * scale));
+          var height = Math.max(1, Math.round(img.height * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          var dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          var base64 = dataUrl.split(',')[1] || '';
+          var bytes = Math.round(base64.length * 0.75);
+          if (bytes > 3500000) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+            base64 = dataUrl.split(',')[1] || '';
+            bytes = Math.round(base64.length * 0.75);
+          }
+          resolve({ dataUrl: dataUrl, base64: base64, mimeType: 'image/jpeg', width: width, height: height, bytes: bytes });
+        };
+        img.onerror = function () { reject(new Error('Imej tidak dapat dibaca. Cuba ambil gambar semula dengan cahaya yang lebih terang.')); };
+        img.src = reader.result;
+      };
+      reader.onerror = function () { reject(new Error('Fail imej tidak dapat dibuka pada peranti ini.')); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function geminiPrompt() {
+    var names = state.categories.map(function (c) { return c.name; }).join(', ');
+    return 'Read this Malaysian retail receipt image and extract every purchased line item. ' +
+      'Assign each item to exactly one category from this fixed list: ' + names + '. ' +
+      'Use the printed line totals. If a line shows a discount, add a separate line with a negative amount named Diskaun. ' +
+      'Set receiptDate to the printed date in YYYY-MM-DD form; if the year is missing, use the year from the receipt footer or today. ' +
+      'Set receiptTotal to the printed grand total. Use confidenceNote for anything unreadable or uncertain in one short sentence.';
+  }
+  function geminiErrorState(status, rawBody) {
+    var err = new Error('Gemini gagal menjawab.');
+    if (status === 400 || status === 403 || status === 401) {
+      err.title = 'Kunci API ditolak';
+      err.body = 'Google menolak kunci API ini. Semak bahawa kunci disalin penuh dan AI Studio API diaktifkan untuk projek tersebut.';
+      err.hint = 'Kod respons: HTTP ' + status + '.';
+    } else if (status === 429) {
+      err.title = 'Had kadar Gemini dicapai';
+      err.body = 'Kuota percuma untuk saat ini sudah habis. Tunggu sebentar, kemudian tekan Cuba Semula Bacaan.';
+      err.hint = 'Kod respons: HTTP 429.';
+    } else if (status >= 500) {
+      err.title = 'Pelayan Gemini tidak memberi respons';
+      err.body = 'Percubaan bacaan gagal di pihak Google. Resit tidak disimpan, jadi tiada rekod yang hilang.';
+      err.hint = 'Kod respons: HTTP ' + status + '.';
+    } else {
+      err.title = 'Bacaan resit gagal';
+      err.body = 'Respons tidak dijangka daripada Gemini. Cuba sekali lagi, atau masukkan belanja secara manual.';
+      err.hint = rawBody ? 'Kod respons: HTTP ' + status + '.' : '';
+    }
+    return err;
+  }
+  function callGemini(image) {
+    var key = state.settings.geminiApiKey;
+    if (!key) {
+      var missing = new Error('Kunci API belum ditetapkan.');
+      missing.title = 'Kunci API Gemini belum ditetapkan';
+      missing.body = 'Masukkan kunci API Google AI Studio di skrin Tetapan sebelum membaca resit.';
+      throw missing;
+    }
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_MODEL + ':generateContent?key=' + encodeURIComponent(key);
+    var payload = {
+      contents: [{
+        role: 'user',
+        parts: [
+          { text: geminiPrompt() },
+          { inline_data: { mime_type: image.mimeType, data: image.base64 } }
+        ]
+      }],
+      generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: RECEIPT_SCHEMA }
+    };
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.text().then(function (text) { throw geminiErrorState(res.status, text); });
+      }
+      return res.json();
+    }).then(function (json) {
+      var candidates = json && json.candidates;
+      var text = candidates && candidates[0] && candidates[0].content && candidates[0].content.parts &&
+        candidates[0].content.parts[0] ? candidates[0].content.parts[0].text : '';
+      if (!text) {
+        var empty = new Error('Respons Gemini kosong.');
+        empty.title = 'Bacaan resit tidak menghasilkan data';
+        empty.body = 'Gemini tidak mengembalikan item. Cuba gambar yang lebih jelas, atau masukkan item secara manual.';
+        empty.hint = '';
+        throw empty;
+      }
+      try {
+        return JSON.parse(text);
+      } catch (parseErr) {
+        var bad = new Error('JSON tidak sah.');
+        bad.title = 'Respons tidak dapat dihurai';
+        bad.body = 'Data yang diterima bukan JSON yang sah. Cuba Semula Bacaan, atau masukkan belanja secara manual.';
+        bad.hint = '';
+        throw bad;
+      }
+    }, function (netErr) {
+      var off = new Error('Rangkaian gagal.');
+      if (!navigator.onLine) {
+        off.title = 'Tiada sambungan internet';
+        off.body = 'Bacaan resit memerlukan internet kerana imej dihantar ke Gemini API. Imej masih tersimpan pada skrin ini; cuba lagi apabila dalam talian.';
+        off.hint = '';
+      } else {
+        off.title = 'Sambungan ke Gemini gagal';
+        off.body = 'Permintaan tidak sampai ke Gemini. Semak sambungan atau tetapan proksi, kemudian cuba lagi.';
+        off.hint = netErr && netErr.message ? netErr.message : '';
+      }
+      throw off;
+    });
+  }
+  function payloadToReview(parsed, image, thumbnailEnabled) {
+    var items = [];
+    var list = parsed && parsed.items ? parsed.items : [];
+    for (var i = 0; i < list.length; i++) {
+      var raw = list[i];
+      var cat = categoryByName(raw.category) || categoryById(FALLBACK_CATEGORY);
+      items.push({
+        id: uid('item'),
+        name: raw.name === undefined || raw.name === null ? '' : String(raw.name),
+        quantity: Number(raw.quantity) || 0,
+        unitPrice: Number(raw.unitPrice) || 0,
+        totalPrice: Number(raw.totalPrice) || 0,
+        categoryId: cat ? cat.id : FALLBACK_CATEGORY
+      });
+    }
+    if (!items.length) {
+      items.push({ id: uid('item'), name: '', quantity: 1, unitPrice: 0, totalPrice: 0, categoryId: FALLBACK_CATEGORY });
+    }
+    var date = typeof parsed.receiptDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.receiptDate) ? parsed.receiptDate : todayISO();
+    return {
+      merchantName: parsed.merchantName ? String(parsed.merchantName) : '',
+      receiptDate: date,
+      receiptTotal: Number(parsed.receiptTotal) || 0,
+      confidenceNote: parsed.confidenceNote ? String(parsed.confidenceNote) : '',
+      items: items,
+      thumbnail: thumbnailEnabled && image ? image.dataUrl : '',
+      sourceImageBytes: image ? image.bytes : 0
+    };
+  }
+
+  function itemsOfReceipt(receiptId) {
+    var range = window.IDBKeyRange ? window.IDBKeyRange.only(receiptId) : null;
+    return getAll('items', 'receiptId', range);
+  }
+  function syncPayload(receipt, items) {
+    return {
+      action: 'appendItems',
+      receiptId: receipt.id,
+      date: receipt.receiptDate,
+      monthKey: receipt.monthKey,
+      merchant: receipt.merchantName,
+      total: receipt.totalAmount,
+      items: items.map(function (it) {
+        var cat = categoryById(it.categoryId);
+        return {
+          itemId: it.id,
+          name: it.itemName,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          totalPrice: it.amount,
+          category: cat ? cat.name : 'Lain-lain',
+          entryType: it.entryType
+        };
+      })
+    };
+  }
+  function pushReceipt(receipt) {
+    if (!state.settings.appsScriptUrl) {
+      return Promise.resolve({ ok: false, skipped: true, reason: 'no-url' });
+    }
+    return itemsOfReceipt(receipt.id).then(function (items) {
+      return fetch(state.settings.appsScriptUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(syncPayload(receipt, items))
+      });
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).then(function () {
+      return { ok: true };
+    }).catch(function (err) {
+      return { ok: false, reason: err && err.message ? err.message : 'gagal' };
+    });
+  }
+  function applySyncOutcome(receipt, outcome) {
+    if (outcome && outcome.skipped) return refreshQueue();
+    var ok = outcome && outcome.ok;
+    var reason = ok ? '' : (outcome && outcome.reason ? outcome.reason : 'gagal');
+    return markReceipt(receipt, ok ? 'synced' : 'failed', reason).then(refreshQueue);
+  }
+  function markReceipt(receipt, syncStatus, syncError) {
+    var next = Object.assign({}, receipt, {
+      syncStatus: syncStatus,
+      syncError: syncError || '',
+      syncedAt: syncStatus === 'synced' ? new Date().toISOString() : receipt.syncedAt || ''
+    });
+    return putOne('receipts', next).then(function () { return next; });
+  }
+  function refreshQueue() {
+    return Promise.all([
+      getAll('receipts', 'syncStatus', window.IDBKeyRange.only('pending')),
+      getAll('receipts', 'syncStatus', window.IDBKeyRange.only('failed'))
+    ]).then(function (res) {
+      state.queue.pending = res[0].length;
+      state.queue.failed = res[1].length;
+      updateSyncChip();
+    }).catch(function () { /* pangkalan data belum sedia, kiraan dikemas kini kemudian */ });
+  }
+  function updateSyncChip() {
+    var chip = document.getElementById('syncChip');
+    var value = document.getElementById('syncChipValue');
+    if (!chip || !value) return;
+    var total = state.queue.pending + state.queue.failed;
+    chip.hidden = total === 0;
+    chip.className = 'chip' + (state.queue.failed > 0 ? ' chip-warn' : ' chip-ok');
+    value.textContent = String(state.queue.pending) + ' menunggu, ' + String(state.queue.failed) + ' gagal';
+  }
+  function flushQueue(includeFailed) {
+    if (!state.settings.appsScriptUrl) {
+      return Promise.resolve({ sent: 0, skipped: true, reason: 'no-url' });
+    }
+    if (!navigator.onLine) {
+      return Promise.resolve({ sent: 0, skipped: true, reason: 'offline' });
+    }
+    var wanted = includeFailed ? ['pending', 'failed'] : ['pending'];
+    var reads = wanted.map(function (status) {
+      return getAll('receipts', 'syncStatus', window.IDBKeyRange.only(status));
+    });
+    return Promise.all(reads).then(function (groups) {
+      var queue = [];
+      for (var i = 0; i < groups.length; i++) queue = queue.concat(groups[i]);
+      var sent = 0;
+      var chain = Promise.resolve();
+      queue.forEach(function (receipt) {
+        chain = chain.then(function () {
+          return pushReceipt(receipt).then(function (result) {
+            if (result.ok) {
+              sent += 1;
+              return markReceipt(receipt, 'synced', '');
+            }
+            return markReceipt(receipt, 'failed', result.reason || 'gagal');
+          });
+        });
+      });
+      return chain.then(function () {
+        return refreshQueue().then(function () { return { sent: sent, total: queue.length }; });
+      });
+    });
+  }
+  function registerBackgroundSync() {
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return;
+    navigator.serviceWorker.ready.then(function (reg) {
+      if (reg.sync && reg.sync.register) {
+        return reg.sync.register('resitkira-sync').catch(function () { return null; });
+      }
+      return null;
+    }).catch(function () { return null; });
+  }
+
+  function loadCategories() {
+    return getAll('categories').then(function (rows) {
+      var order = {};
+      for (var i = 0; i < DEFAULT_CATEGORIES.length; i++) order[DEFAULT_CATEGORIES[i].id] = i;
+      rows.sort(function (a, b) {
+        var oa = order[a.id] === undefined ? 100 : order[a.id];
+        var ob = order[b.id] === undefined ? 100 : order[b.id];
+        if (oa !== ob) return oa - ob;
+        return String(a.name).localeCompare(String(b.name));
+      });
+      state.categories = rows;
+      return rows;
+    });
+  }
+  function seedCategories() {
+    return getAll('categories').then(function (rows) {
+      if (rows.length) return null;
+      return putAll('categories', DEFAULT_CATEGORIES);
+    }).then(loadCategories);
+  }
+
+  function renderScan() { document.getElementById('main').innerHTML = scanHtml(); }
+  function renderReview() { document.getElementById('main').innerHTML = reviewHtml(); }
+  function renderSettings() { document.getElementById('main').innerHTML = settingsHtml(); }
+
+  function renderDashboard() {
+    var main = document.getElementById('main');
+    main.innerHTML = skeletonHtml();
+    if (state.monthData && state.monthData.monthKey === state.month && !state.monthData.error) {
+      main.innerHTML = dashHtml(state.monthData);
+      return Promise.resolve();
+    }
+    return loadMonthData(state.month).then(function (data) {
+      state.monthData = data;
+      main.innerHTML = dashHtml(data);
+    });
+  }
+  function renderHistory() {
+    var main = document.getElementById('main');
+    main.innerHTML = skeletonHtml();
+    return loadMonthData(state.historyMonth).then(function (data) {
+      return getAll('items', 'monthKey', window.IDBKeyRange.only(state.historyMonth)).then(function (items) {
+        main.innerHTML = historyHtml(data, groupItemsByReceipt(items));
+      });
+    });
+  }
+  function render() {
+    var nav = document.querySelectorAll('[data-nav]');
+    for (var i = 0; i < nav.length; i++) {
+      if (nav[i].getAttribute('data-nav') === state.view) nav[i].setAttribute('aria-current', 'page');
+      else nav[i].removeAttribute('aria-current');
+    }
+    updateYearChip();
+    if (state.view === 'scan') return renderScan();
+    if (state.view === 'review') return renderReview();
+    if (state.view === 'settings') return renderSettings();
+    if (state.view === 'history') return renderHistory();
+    return renderDashboard();
+  }
+  function updateYearChip() {
+    var chip = document.getElementById('yearChip');
+    if (!chip) return;
+    var data = state.monthData;
+    var label = data && data.monthKey === state.month ? monthLabel(data.monthKey) : monthLabel(state.month);
+    chip.innerHTML = '<span>Pendapatan</span> <b class="num">' + money(data && data.monthKey === state.month ? data.income : 0) + '</b>';
+    chip.setAttribute('title', 'Pendapatan bulan ' + label);
+  }
+  function go(view) {
+    state.view = view;
+    render();
+    var main = document.getElementById('main');
+    if (main && main.focus) main.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+  function showNote(text, receiptId) {
+    var bar = document.getElementById('notebar');
+    document.getElementById('notebarText').textContent = text;
+    state.lastSavedReceiptId = receiptId || null;
+    bar.setAttribute('data-open', 'true');
+    if (state.notebarTimer) window.clearTimeout(state.notebarTimer);
+    state.notebarTimer = window.setTimeout(hideNote, 5000);
+  }
+  function hideNote() {
+    document.getElementById('notebar').setAttribute('data-open', 'false');
+    if (state.notebarTimer) { window.clearTimeout(state.notebarTimer); state.notebarTimer = null; }
+  }
+
+  function blankReview() {
+    return {
+      merchantName: '',
+      receiptDate: todayISO(),
+      receiptTotal: 0,
+      confidenceNote: '',
+      items: [{ id: uid('item'), name: '', quantity: 1, unitPrice: 0, totalPrice: 0, categoryId: FALLBACK_CATEGORY }],
+      thumbnail: ''
+    };
+  }
+  function refreshReviewTotals() {
+    var label = document.getElementById('itemCountLabel');
+    if (label && state.review) label.textContent = state.review.items.length + ' item';
+    var sum = 0;
+    if (state.review) {
+      for (var i = 0; i < state.review.items.length; i++) {
+        var it = state.review.items[i];
+        var line = Number(it.totalPrice);
+        if (!isFinite(line) || line === 0) line = (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0);
+        sum += line;
+      }
+    }
+    var sumEl = document.getElementById('itemsSumValue');
+    if (sumEl) sumEl.textContent = money(sum);
+    var noticeEl = document.getElementById('sumNoticeValue');
+    if (noticeEl && state.review) {
+      noticeEl.textContent = 'Jumlah resit ' + money(state.review.receiptTotal) + ' berbanding jumlah item ' + money(sum) + '.';
+    }
+    return sum;
+  }
+
+  function saveReview(review, isAuto) {
+    var items = [];
+    var kept = 0;
+    for (var i = 0; i < review.items.length; i++) {
+      var raw = review.items[i];
+      var name = String(raw.name || '').trim();
+      var quantity = Number(raw.quantity) || 0;
+      var unitPrice = Number(raw.unitPrice) || 0;
+      var totalPrice = Number(raw.totalPrice);
+      if (!isFinite(totalPrice) || totalPrice === 0) totalPrice = quantity * unitPrice;
+      if (!name && !totalPrice) continue;
+      kept += 1;
+      items.push({
+        id: raw.id || uid('item'),
+        receiptId: '',
+        monthKey: monthKeyOf(review.receiptDate) || currentMonthKey(),
+        itemName: name || 'Item tanpa nama',
+        amount: totalPrice,
+        quantity: quantity,
+        unitPrice: unitPrice,
+        categoryId: raw.categoryId || FALLBACK_CATEGORY,
+        entryType: 'expense'
+      });
+    }
+    if (!kept) {
+      return Promise.resolve({ ok: false, reason: 'empty' });
+    }
+    var receiptId = uid('rec');
+    var monthKey = monthKeyOf(review.receiptDate) || currentMonthKey();
+    var receipt = {
+      id: receiptId,
+      monthKey: monthKey,
+      merchantName: String(review.merchantName || '').trim() || 'Peniaga tidak dinamakan',
+      receiptDate: review.receiptDate,
+      totalAmount: Number(review.receiptTotal) || keptSum(items),
+      imageThumbnailBase64: state.settings.storeReceiptThumbnail ? (review.thumbnail || '') : '',
+      syncStatus: 'pending',
+      syncError: '',
+      itemCount: items.length,
+      source: isAuto ? 'auto' : 'review',
+      createdAt: new Date().toISOString()
+    };
+    for (var j = 0; j < items.length; j++) items[j].receiptId = receiptId;
+    return putOne('receipts', receipt).then(function () {
+      return putAll('items', items);
+    }).then(function () {
+      state.historyMonth = monthKey;
+      state.month = monthKey;
+      state.monthData = null;
+      state.lastSavedReceiptId = receiptId;
+      state.review = Object.assign({}, review, { savedReceiptId: receiptId });
+      return refreshQueue().then(function () { return { ok: true, receipt: receipt }; });
+    }).then(function (result) {
+      registerBackgroundSync();
+      pushReceipt(receipt).then(function (outcome) {
+        return applySyncOutcome(receipt, outcome);
+      }).then(function () {
+        if (state.view === 'history') renderHistory();
+        if (state.view === 'dashboard') renderDashboard();
+      });
+      return result;
+    });
+  }
+  function keptSum(items) {
+    var sum = 0;
+    for (var i = 0; i < items.length; i++) sum += Number(items[i].amount) || 0;
+    return sum;
+  }
+
+  function reassignCategory(categoryId) {
+    return getAll('items').then(function (rows) {
+      var changed = [];
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].categoryId === categoryId) {
+          var next = Object.assign({}, rows[i], { categoryId: FALLBACK_CATEGORY });
+          changed.push(next);
+        }
+      }
+      if (!changed.length) return 0;
+      return putAll('items', changed).then(function () { return changed.length; });
+    });
+  }
+
+  function handleAction(act, id) {
+    if (act === 'prev-month' || act === 'next-month') {
+      var delta = act === 'prev-month' ? -1 : 1;
+      if (state.view === 'history') { state.historyMonth = shiftMonth(state.historyMonth, delta); renderHistory(); }
+      else { state.month = shiftMonth(state.month, delta); state.monthData = null; renderDashboard(); }
+      return;
+    }
+    if (act === 'go-scan') { go('scan'); return; }
+    if (act === 'go-history') { state.historyMonth = state.month; go('history'); return; }
+    if (act === 'go-settings') { go('settings'); return; }
+    if (act === 'reload-month') { state.monthData = null; renderDashboard(); return; }
+    if (act === 'reload-history') { renderHistory(); return; }
+    if (act === 'reload-page') { window.location.reload(); return; }
+    if (act === 'open-income-form') {
+      state.view = 'settings';
+      render();
+      var field = document.getElementById('incomeInput');
+      if (field) field.focus();
+      return;
+    }
+    if (act === 'pick-camera') { document.getElementById('cameraInput').click(); return; }
+    if (act === 'pick-gallery') { document.getElementById('galleryInput').click(); return; }
+    if (act === 'manual-entry') { state.review = blankReview(); go('review'); return; }
+    if (act === 'toggle-autosave' || act === 'toggle-thumbnail') {
+      var next = Object.assign({}, state.settings);
+      if (act === 'toggle-autosave') next.autoSaveEnabled = !next.autoSaveEnabled;
+      else next.storeReceiptThumbnail = !next.storeReceiptThumbnail;
+      saveSettings(next);
+      render();
+      showNote(next.autoSaveEnabled && act === 'toggle-autosave' ? 'Simpan automatik dihidupkan' : 'Tetapan dikemas kini');
+      return;
+    }
+    if (act === 'clear-image') { state.scan.image = null; state.scan.error = null; renderScan(); return; }
+    if (act === 'read-receipt') { readReceipt(); return; }
+    if (act === 'remove-item') {
+      if (state.review && state.review.items.length > 1) {
+        state.review.items = state.review.items.filter(function (x) { return x.id !== id; });
+      } else if (state.review) {
+        state.review.items = [{ id: uid('item'), name: '', quantity: 1, unitPrice: 0, totalPrice: 0, categoryId: FALLBACK_CATEGORY }];
+      }
+      renderReview();
+      return;
+    }
+    if (act === 'add-item') {
+      if (state.review) {
+        state.review.items.push({ id: uid('item'), name: '', quantity: 1, unitPrice: 0, totalPrice: 0, categoryId: FALLBACK_CATEGORY });
+      }
+      renderReview();
+      return;
+    }
+    if (act === 'save-review') {
+      if (!state.review) return;
+      saveReview(state.review, false).then(function (result) {
+        if (!result.ok) { showNote('Tiada item untuk disimpan. Isi sekurang-kurangnya satu nama item atau jumlah.'); return; }
+        showNote('Rekod disimpan. Segerak ke Sheet bermula.', result.receipt.id);
+        go('history');
+      });
+      return;
+    }
+    if (act === 'discard-review') { state.review = null; go('scan'); return; }
+    if (act === 'edit-last') { if (state.review) go('review'); return; }
+    if (act === 'ask-delete') { state.pendingDelete = id; renderHistory(); return; }
+    if (act === 'cancel-delete') { state.pendingDelete = null; renderHistory(); return; }
+    if (act === 'confirm-delete') {
+      state.pendingDelete = null;
+      itemsOfReceipt(id).then(function (rows) {
+        var chain = Promise.resolve();
+        rows.forEach(function (row) { chain = chain.then(function () { return removeOne('items', row.id); }); });
+        return chain.then(function () { return removeOne('receipts', id); });
+      }).then(function () {
+        state.monthData = null;
+        return refreshQueue();
+      }).then(function () {
+        showNote('Resit dipadam daripada peranti ini.');
+        renderHistory();
+      });
+      return;
+    }
+    if (act === 'retry-receipt') {
+      getOne('receipts', id).then(function (receipt) {
+        if (!receipt) return null;
+        return pushReceipt(receipt).then(function (outcome) {
+          return applySyncOutcome(receipt, outcome);
+        });
+      }).then(function () {
+        showNote('Percubaan segerak selesai.');
+        renderHistory();
+      });
+      return;
+    }
+    if (act === 'sync-now') {
+      flushQueue(true).then(function (result) {
+        if (result.skipped && result.reason === 'no-url') showNote('URL Apps Script belum ditetapkan. Buka Tetapan untuk menambahkannya.');
+        else if (result.skipped && result.reason === 'offline') showNote('Tiada sambungan. Segerak akan dicuba semula apabila dalam talian.');
+        else showNote('Segerak selesai: ' + result.sent + ' daripada ' + result.total + ' rekod dihantar.');
+      });
+      return;
+    }
+    if (act === 'ask-delete-category') { state.pendingCategoryDelete = id; renderSettings(); return; }
+    if (act === 'cancel-delete-category') { state.pendingCategoryDelete = null; renderSettings(); return; }
+    if (act === 'confirm-delete-category') {
+      state.pendingCategoryDelete = null;
+      reassignCategory(id).then(function (moved) {
+        return removeOne('categories', id).then(function () { return moved; });
+      }).then(function (moved) {
+        return loadCategories().then(function () {
+          showNote(moved + ' item dipindahkan ke kategori Lain-lain.');
+          renderSettings();
+        });
+      });
+      return;
+    }
+    if (act === 'add-category') {
+      var nameField = document.getElementById('newCategoryName');
+      var colorField = document.getElementById('newCategoryColor');
+      var name = nameField ? nameField.value.trim() : '';
+      if (!name) { showNote('Nama kategori tidak boleh kosong.'); return; }
+      if (categoryByName(name)) { showNote('Kategori dengan nama ini sudah ada.'); return; }
+      var id = 'cat-' + name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      if (!id || id === 'cat-') id = uid('cat');
+      putOne('categories', { id: id, name: name, colorHex: colorField ? colorField.value : '#1E40AF', isDefault: false }).then(function () {
+        return loadCategories();
+      }).then(function () {
+        showNote('Kategori ditambah.');
+        renderSettings();
+      }).catch(function () {
+        showNote('Kategori gagal ditambah. Cuba nama lain.');
+      });
+      return;
+    }
+    if (act === 'save-credentials') {
+      var next = Object.assign({}, state.settings);
+      var keyField = document.getElementById('apiKeyInput');
+      var urlField = document.getElementById('scriptUrlInput');
+      next.geminiApiKey = keyField ? keyField.value.trim() : '';
+      next.appsScriptUrl = urlField ? urlField.value.trim() : '';
+      if (next.appsScriptUrl && !/^https:\/\/script\.google\.com\//.test(next.appsScriptUrl)) {
+        showNote('URL Apps Script perlu bermula dengan https://script.google.com/ .');
+        return;
+      }
+      if (!saveSettings(next)) { showNote('Storan tempatan tidak dapat ditulis pada peranti ini.'); return; }
+      showNote('Kredensial disimpan pada peranti ini sahaja.');
+      return;
+    }
+    if (act === 'save-budget') {
+      var monthField = document.getElementById('budgetMonthInput');
+      var incomeField = document.getElementById('incomeInput');
+      var extraField = document.getElementById('extraIncomeInput');
+      var monthKey = monthField && monthField.value ? monthField.value : state.month;
+      var income = parseNum(incomeField ? incomeField.value : '0');
+      var extra = parseNum(extraField ? extraField.value : '0');
+      if (income < 0 || extra < 0) { showNote('Pendapatan tidak boleh negatif.'); return; }
+      putOne('budgets', { monthKey: monthKey, monthlyIncome: income, extraIncome: extra, updatedAt: new Date().toISOString() }).then(function () {
+        state.month = monthKey;
+        state.monthData = null;
+        showNote('Pendapatan ' + monthLabel(monthKey) + ' disimpan.');
+        return renderDashboard();
+      });
+      return;
+    }
+    if (act === 'copy-template') {
+      var text = appsScriptTemplate();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          showNote('Templat disalin. Tampal dalam Apps Script Google Sheet anda.');
+        }, function () {
+          showNote('Salin automatik gagal. Pilih teks templat dan salin secara manual.');
+        });
+      } else {
+        showNote('Salin automatik tidak disokong. Pilih teks templat dan salin secara manual.');
+      }
+      return;
+    }
+    if (act === 'install-app') {
+      if (state.installEvent) {
+        state.installEvent.prompt();
+        state.installEvent = null;
+      } else {
+        showNote('Pemasangan tidak tersedia pada pelayar ini. Gunakan menu pelayar, Tambah ke skrin utama.');
+      }
+      return;
+    }
+  }
+
+  function readReceipt() {
+    if (!state.scan.image || state.scan.busy) return;
+    state.scan.busy = true;
+    state.scan.error = null;
+    state.scan.savedNote = '';
+    renderScan();
+    callGemini(state.scan.image).then(function (parsed) {
+      var review = payloadToReview(parsed, state.scan.image, state.settings.storeReceiptThumbnail);
+      state.scan.busy = false;
+      if (state.settings.autoSaveEnabled) {
+        state.review = review;
+        return saveReview(review, true).then(function (result) {
+          state.scan.image = null;
+          if (result.ok) {
+            state.scan.savedNote = 'Rekod disimpan secara automatik ke ' + monthLabel(result.receipt.monthKey) + '.';
+            state.scan.savedReceiptId = result.receipt.id;
+          } else {
+            state.scan.savedNote = 'Bacaan berjaya tetapi tiada item untuk disimpan. Semak semakan manual.';
+          }
+          renderScan();
+          if (result.ok) showNote('Rekod disimpan. Segerak ke Sheet bermula.', result.receipt.id);
+        });
+      }
+      state.review = review;
+      go('review');
+      return null;
+    }).catch(function (err) {
+      state.scan.busy = false;
+      state.scan.error = {
+        title: err && err.title ? err.title : 'Bacaan resit gagal',
+        body: err && err.body ? err.body : String(err && err.message ? err.message : err),
+        hint: err && err.hint ? err.hint : ''
+      };
+      renderScan();
+    });
+  }
+
+  function onFileChosen(input) {
+    var file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    state.scan.error = null;
+    state.scan.savedNote = '';
+    compressImage(file).then(function (image) {
+      state.scan.image = image;
+      renderScan();
+      if (state.settings.autoSaveEnabled) return readReceipt();
+      return null;
+    }).catch(function (err) {
+      state.scan.error = { title: 'Imej tidak dapat diproses', body: err.message, hint: '' };
+      renderScan();
+    });
+  }
+
+  function bindGlobal() {
+    document.addEventListener('click', function (event) {
+      var navBtn = event.target.closest ? event.target.closest('[data-nav]') : null;
+      if (navBtn) { go(navBtn.getAttribute('data-nav')); return; }
+      var btn = event.target.closest ? event.target.closest('[data-act]') : null;
+      if (!btn) return;
+      event.preventDefault();
+      handleAction(btn.getAttribute('data-act'), btn.getAttribute('data-id'));
+    });
+    document.addEventListener('input', function (event) {
+      var target = event.target;
+      if (!target || !target.getAttribute) return;
+      var field = target.getAttribute('data-field');
+      if (field && state.review) {
+        var itemId = target.getAttribute('data-id');
+        var item = null;
+        for (var i = 0; i < state.review.items.length; i++) {
+          if (state.review.items[i].id === itemId) item = state.review.items[i];
+        }
+        if (!item) return;
+        if (field === 'name' || field === 'categoryId') { item[field] = target.value; }
+        else {
+          var value = parseNum(target.value);
+          item[field] = value;
+          if (field === 'quantity' || field === 'unitPrice') {
+            item.totalPrice = Math.round(((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0)) * 100) / 100;
+            var totalInput = document.getElementById('total_' + itemId);
+            if (totalInput && document.activeElement !== totalInput) totalInput.value = num(item.totalPrice, 2).replace(/,/g, '');
+          }
+        }
+        var card = target.closest ? target.closest('.itemcard') : null;
+        if (card) {
+          var lineEl = card.querySelector('[data-role="line-total"]');
+          var line = Number(item.totalPrice);
+          if (!isFinite(line) || line === 0) line = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
+          if (lineEl) lineEl.textContent = money(line);
+        }
+        refreshReviewTotals();
+        return;
+      }
+      var reviewField = target.getAttribute('data-review');
+      if (reviewField && state.review) {
+        if (reviewField === 'receiptTotal') state.review.receiptTotal = parseNum(target.value);
+        else state.review[reviewField] = target.value;
+        refreshReviewTotals();
+      }
+    });
+    document.addEventListener('change', function (event) {
+      var target = event.target;
+      if (!target || !target.id) return;
+      if (target.id === 'monthInput') {
+        state.month = target.value || currentMonthKey();
+        state.monthData = null;
+        renderDashboard();
+      } else if (target.id === 'historyMonth') {
+        state.historyMonth = target.value || currentMonthKey();
+        renderHistory();
+      } else if (target.id === 'budgetMonthInput') {
+        var monthKey = target.value || state.month;
+        getOne('budgets', monthKey).then(function (budget) {
+          var incomeField = document.getElementById('incomeInput');
+          var extraField = document.getElementById('extraIncomeInput');
+          if (incomeField) incomeField.value = num(budget ? Number(budget.monthlyIncome) || 0 : 0, 2).replace(/,/g, '');
+          if (extraField) extraField.value = num(budget ? Number(budget.extraIncome) || 0 : 0, 2).replace(/,/g, '');
+        });
+      }
+    });
+    document.getElementById('cameraInput').addEventListener('change', function () { onFileChosen(this); });
+    document.getElementById('galleryInput').addEventListener('change', function () { onFileChosen(this); });
+    document.getElementById('notebarClose').addEventListener('click', hideNote);
+    document.getElementById('notebarEdit').addEventListener('click', function () {
+      hideNote();
+      if (state.review) go('review');
+      else { state.historyMonth = state.month; go('history'); }
+    });
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { return null; });
+    });
+    navigator.serviceWorker.addEventListener('message', function (event) {
+      if (event.data && event.data.type === 'flush-queue') flushQueue(true);
+    });
+  }
+
+  function init() {
+    state.settings = loadSettings();
+    state.month = currentMonthKey();
+    state.historyMonth = state.month;
+    bindGlobal();
+    window.addEventListener('online', function () { flushQueue(true); });
+    window.addEventListener('offline', function () { showNote('Tiada sambungan. Rekod baharu akan disimpan dahulu dan disegerak kemudian.'); });
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      state.installEvent = event;
+      if (state.view === 'settings') renderSettings();
+    });
+    window.addEventListener('appinstalled', function () { showNote('ResitKira dipasang pada skrin utama.'); });
+    openDb().then(seedCategories).then(function () {
+      return refreshQueue();
+    }).then(function () {
+      return loadMonthData(state.month);
+    }).then(function (data) {
+      state.monthData = data;
+      state.view = 'dashboard';
+      render();
+      flushQueue(false);
+    }).catch(function (err) {
+      document.getElementById('main').innerHTML = '<div class="screen">' +
+        errorStateHtml('Storan peranti tidak dapat dibuka', err && err.message ? err.message : 'IndexedDB tidak tersedia.',
+          'Muat Semula', 'reload-page') + '</div>';
+    });
+  }
+
+  registerServiceWorker();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
